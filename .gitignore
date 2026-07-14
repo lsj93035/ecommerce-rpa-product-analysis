@@ -20,3 +20,8 @@ node_modules/
 dist/
 build/
 
+# Local query service artifacts
+data/*.db
+.venv/
+.planning/
+

@@ -1,0 +1,94 @@
+openapi: 3.0.3
+info:
+  title: Ecommerce AI Query API
+  version: 0.1.0
+  description: Read-only structured query tool for the ecommerce product dataset.
+servers:
+  - url: http://host.docker.internal:8000
+paths:
+  /query:
+    post:
+      operationId: queryEcommerceData
+      summary: Query ecommerce product data
+      description: >-
+        Execute one whitelisted data operation. Never invent a result; use the
+        returned rows, metrics, and evidence as the source of truth.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryRequest'
+      responses:
+        '200':
+          description: Query result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryResponse'
+        '400':
+          description: Invalid operation, field, or condition
+        '503':
+          description: Query database unavailable
+components:
+  schemas:
+    QueryRequest:
+      type: object
+      required:
+        - operation
+      properties:
+        operation:
+          type: string
+          enum: [filter, top_n, aggregate, compare, keyword_frequency, price_band]
+        conditions:
+          type: object
+          description: Whitelisted field conditions using contains, in, eq, lt, lte, gt, or gte.
+          additionalProperties: true
+        sort_by:
+          type: string
+          enum: [price_numeric, comment_count_numeric, rank_score, product_name, shop_name]
+        sort_order:
+          type: string
+          enum: [asc, desc]
+          default: desc
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+        field:
+          type: string
+          enum: [price_numeric, comment_count_numeric, rank_score]
+        metric:
+          type: string
+          enum: [count, avg, min, max]
+          default: count
+        group_by:
+          type: string
+          enum: [price_band, shop_type, shop_name, keyword]
+        items:
+          type: array
+          items:
+            type: string
+          description: Product URLs or exact product names for compare.
+    QueryResponse:
+      type: object
+      required: [answer, rows, metrics, evidence, warning]
+      properties:
+        answer:
+          type: string
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        metrics:
+          type: object
+          additionalProperties: true
+        evidence:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        warning:
+          type: string
