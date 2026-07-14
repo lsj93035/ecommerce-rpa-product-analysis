@@ -106,3 +106,69 @@ data/jd_bluetooth_earphone_sample_v1_3.xlsx
 ## 合规说明
 
 本项目仅用于个人学习和小规模 RPA 自动化实践。采集范围控制在示例级数据量，不涉及账号绕过、验证码绕过、隐私数据采集或商业化数据转售。
+
+## AI Data Analysis MVP
+
+本项目还包含一个只读查询服务，用于把 Excel 商品数据接入 Dify 和 DeepSeek，形成“自然语言提问 → 结构化查询 → 数据接口 → AI 解释结果”的问数闭环。
+
+当前 Dify 应用名称：`电商 AI 问数助手`
+
+已验证的问题类型：
+
+- 当前商品一共有多少条？→ 返回 36 条
+- 评价数最高的前 5 个商品？→ 返回商品名称、价格、店铺、评价数和链接
+- 标题中最常见的卖点词有哪些？→ 返回蓝牙、降噪、无线、运动、长续航等词频结果
+
+### AI 问数架构
+
+```text
+用户自然语言问题
+        ↓
+Dify + DeepSeek：识别问题并生成 QueryRequest
+        ↓
+FastAPI /query：执行白名单查询
+        ↓
+SQLite 商品数据
+        ↓
+Dify + DeepSeek：解释结果并生成中文回答
+```
+
+FastAPI 只读访问 SQLite，不接受任意 SQL 或 Python；查询字段、操作和比较符均经过白名单校验。Dify 在 Docker 中访问宿主机服务时，HTTP Request 使用：
+
+```text
+http://host.docker.internal:8000/query
+```
+
+### AI 问数 MVP 文件
+
+- `app.py`：FastAPI 查询服务
+- `import_excel.py`：将 Excel 导入 SQLite
+- `tests/test_api.py`：接口测试
+- `docs/dify-integration.md`：Dify 接入步骤
+- `docs/dify-system-prompt.md`：Dify 系统提示词
+- `docs/dify-validation.md`：验收记录与故障排查
+- `docs/demo-script.md`：3 个问题的演示脚本与面试讲法
+
+### Install
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+### Import the Excel data
+
+```powershell
+python import_excel.py --excel data\jd_bluetooth_earphone_sample_v1_3.xlsx --db data\ecommerce.db
+```
+
+### Start the FastAPI service
+
+```powershell
+uvicorn app:app --host 127.0.0.1 --port 8000
+```
+
+Health check: `http://127.0.0.1:8000/health`
+
+The service exposes `POST /query` for the supported operations: `filter`, `top_n`, `aggregate`, `compare`, `keyword_frequency`, and `price_band`. The query layer uses a field/operator whitelist and does not execute arbitrary SQL or Python. See [docs/dify-integration.md](docs/dify-integration.md) for the Dify HTTP Request configuration.
